@@ -49,15 +49,21 @@
     .controls {
       display: flex;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .filter-controls {
       display: flex;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 10px;
+    }
+    .pager-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
     }
     .mode-btn,
-    .filter-btn {
+    .filter-btn,
+    .pager-btn {
       flex: 1;
       padding: 10px 6px;
       border: 1px solid #333;
@@ -78,6 +84,22 @@
       background-color: var(--filter-active);
       color: #fff;
       border-color: #42a5f5;
+    }
+    .pager-btn {
+      color: var(--text-main);
+      background-color: #262626;
+      border-color: #3d3d3d;
+    }
+    .pager-btn:active:not(:disabled) {
+      background-color: #3a3a3a;
+    }
+    .pager-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .pager-btn.reset-active {
+      border-color: var(--accent);
+      color: var(--accent);
     }
     .list {
       flex: 1;
@@ -188,9 +210,15 @@
     <button id="btn-dest-tengachaya" class="filter-btn" onclick="setDestFilter('天下茶屋')">天下茶屋</button>
   </div>
 
+  <div class="pager-controls">
+    <button id="btn-prev" class="pager-btn" onclick="shiftTrain(-1)">＜ 1本前</button>
+    <button id="btn-reset" class="pager-btn" onclick="resetTrain()">現在基準</button>
+    <button id="btn-next" class="pager-btn" onclick="shiftTrain(1)">1本後 ＞</button>
+  </div>
+
   <div class="list" id="list"></div>
 
-  <button class="refresh-btn" onclick="render()">今すぐ時刻を再計算</button>
+  <button class="refresh-btn" onclick="resetTrain()">現在時刻で再計算</button>
   <div class="note">阪急京都線 摂津市駅（大阪梅田・天下茶屋方面）時刻表データ反映済み</div>
 
   <script>
@@ -494,11 +522,13 @@
     };
 
     // =========================================================================
-    // 2. 状態管理と日跨ぎ・曜日・行先フィルタロジック
+    // 2. 状態管理と日跨ぎ・曜日・行先フィルタ・オフセット（1本後/前）ロジック
     // =========================================================================
     const DAY_BOUNDARY_HOUR = 4; // 午前4時を1日の切り替わり境界とする
+    const PAGE_SIZE = 5;         // 1画面に表示する本数
     let currentScheduleType = detectDefaultScheduleType();
     let currentDestFilter = "ALL"; // 'ALL' | '大阪梅田' | '天下茶屋'
+    let trainOffset = 0;           // 現在時刻基準からのずらし本数（0＝直近から表示）
 
     function toServiceMinutes(hhmm) {
       const [h, m] = hhmm.split(":").map(Number);
@@ -518,11 +548,23 @@
 
     function setScheduleType(type) {
       currentScheduleType = type;
+      trainOffset = 0;
       render();
     }
 
     function setDestFilter(dest) {
       currentDestFilter = dest;
+      trainOffset = 0;
+      render();
+    }
+
+    function shiftTrain(delta) {
+      trainOffset = Math.max(0, trainOffset + delta);
+      render();
+    }
+
+    function resetTrain() {
+      trainOffset = 0;
       render();
     }
 
@@ -546,16 +588,9 @@
       document.getElementById("btn-dest-umeda").classList.toggle("active", currentDestFilter === "大阪梅田");
       document.getElementById("btn-dest-tengachaya").classList.toggle("active", currentDestFilter === "天下茶屋");
 
-      const hh = String(rawHour).padStart(2, "0");
-      const mm = String(rawMin).padStart(2, "0");
-      const modeLabel = currentScheduleType === "weekday" ? "平日" : "土休日";
-      const destLabel = currentDestFilter === "ALL" ? "全行先" : `${currentDestFilter}行き`;
-
-      document.getElementById("meta").textContent =
-        `摂津市駅｜${hh}:${mm}（${modeLabel}・${destLabel}）`;
-
+      // 現在時刻以降の全候補列車を抽出・ソート
       const scheduleList = TIMETABLE[currentScheduleType] || [];
-      const upcoming = scheduleList
+      const allUpcoming = scheduleList
         .filter(item => currentDestFilter === "ALL" || item.dest === currentDestFilter)
         .map(item => {
           const depMin = toServiceMinutes(item.time);
@@ -566,8 +601,36 @@
           };
         })
         .filter(item => item.diff >= 0)
-        .sort((a, b) => a.depMin - b.depMin)
-        .slice(0, 5);
+        .sort((a, b) => a.depMin - b.depMin);
+
+      // 時間経過で候補数が減った場合のオフセット上限補正
+      const maxOffset = Math.max(0, allUpcoming.length - 1);
+      if (trainOffset > maxOffset) {
+        trainOffset = maxOffset;
+      }
+
+      const upcoming = allUpcoming.slice(trainOffset, trainOffset + PAGE_SIZE);
+
+      // ページ送りボタンの有効／無効制御
+      const prevBtn = document.getElementById("btn-prev");
+      const nextBtn = document.getElementById("btn-next");
+      const resetBtn = document.getElementById("btn-reset");
+
+      prevBtn.disabled = trainOffset <= 0;
+      nextBtn.disabled = (trainOffset + PAGE_SIZE) >= allUpcoming.length;
+      resetBtn.disabled = trainOffset === 0;
+      resetBtn.classList.toggle("reset-active", trainOffset > 0);
+      resetBtn.textContent = trainOffset > 0 ? `現在に戻す (+${trainOffset}本目〜)` : "現在基準";
+
+      // メタ情報表示
+      const hh = String(rawHour).padStart(2, "0");
+      const mm = String(rawMin).padStart(2, "0");
+      const modeLabel = currentScheduleType === "weekday" ? "平日" : "土休日";
+      const destLabel = currentDestFilter === "ALL" ? "全行先" : `${currentDestFilter}行き`;
+      const offsetLabel = trainOffset > 0 ? `｜${trainOffset}本後から表示` : "";
+
+      document.getElementById("meta").textContent =
+        `摂津市駅｜${hh}:${mm}（${modeLabel}・${destLabel}）${offsetLabel}`;
 
       const listEl = document.getElementById("list");
 
@@ -583,7 +646,7 @@
       }
 
       listEl.innerHTML = upcoming.map((train, index) => {
-        const isFirst = index === 0;
+        const isFirst = (index === 0 && trainOffset === 0);
         const isSoon = train.diff <= 2;
         const remText = train.diff === 0 ? "まもなく発車" : `あと ${train.diff} 分`;
         const badgeClass = train.type !== "普通" ? "type-badge semi" : "type-badge";
