@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#121212" />
+  <title>出発まであと何分｜摂津市駅</title>
+  <style>
+    :root {
+      --bg-color: #121212;
+      --card-bg: #1e1e1e;
+      --text-main: #f5f5f5;
+      --text-sub: #a0a0a0;
+      --accent: #4fc3f7;
+      --hankyu-maroon: #800020;
+      --filter-active: #1565c0;
+      --badge-local: #424242;
+      --badge-semi: #2e7d32;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      border-left: 5px solid var(--hankyu-maroon);
+      padding-left: 12px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.25rem;
+      margin: 0 0 4px 0;
+      letter-spacing: 0.02em;
+    }
+    .meta {
+      color: var(--text-sub);
+      font-size: 0.85rem;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .filter-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .mode-btn,
+    .filter-btn {
+      flex: 1;
+      padding: 10px 6px;
+      border: 1px solid #333;
+      border-radius: 8px;
+      background-color: var(--card-bg);
+      color: var(--text-sub);
+      font-size: 0.88rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-btn.active {
+      background-color: var(--hankyu-maroon);
+      color: #fff;
+      border-color: #a32645;
+    }
+    .filter-btn.active {
+      background-color: var(--filter-active);
+      color: #fff;
+      border-color: #42a5f5;
+    }
+    .list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: var(--card-bg);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+    .row.first-train {
+      border: 1px solid rgba(79, 195, 247, 0.4);
+      background-color: #23272a;
+    }
+    .train-info {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dest-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .type-badge {
+      font-size: 0.75rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: bold;
+      color: #fff;
+      background-color: var(--badge-local);
+    }
+    .type-badge.semi {
+      background-color: var(--badge-semi);
+    }
+    .dest {
+      font-size: 1.1rem;
+      font-weight: bold;
+    }
+    .time {
+      color: var(--text-sub);
+      font-size: 0.95rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .rem {
+      font-size: 1.35rem;
+      font-weight: bold;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      min-width: 88px;
+    }
+    .rem.soon {
+      color: #ff8a65;
+    }
+    .empty-msg {
+      background-color: var(--card-bg);
+      border-radius: 12px;
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--text-sub);
+      line-height: 1.6;
+    }
+    .refresh-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background-color: #2c2c2c;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: bold;
+      margin-top: 16px;
+      cursor: pointer;
+    }
+    .refresh-btn:active {
+      background-color: #3d3d3d;
+    }
+    .note {
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: #777;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>出発まであと何分</h1>
+    <div class="meta" id="meta">阪急京都線 摂津市駅（大阪梅田・天下茶屋方面）</div>
+  </header>
+
+  <div class="controls">
+    <button id="btn-weekday" class="mode-btn" onclick="setScheduleType('weekday')">平日ダイヤ</button>
+    <button id="btn-holiday" class="mode-btn" onclick="setScheduleType('holiday')">土休日ダイヤ</button>
+  </div>
+
+  <div class="filter-controls">
+    <button id="btn-dest-all" class="filter-btn" onclick="setDestFilter('ALL')">すべて</button>
+    <button id="btn-dest-umeda" class="filter-btn" onclick="setDestFilter('大阪梅田')">大阪梅田</button>
+    <button id="btn-dest-tengachaya" class="filter-btn" onclick="setDestFilter('天下茶屋')">天下茶屋</button>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <button class="refresh-btn" onclick="render()">今すぐ時刻を再計算</button>
+  <div class="note">阪急京都線 摂津市駅（大阪梅田・天下茶屋方面）時刻表データ反映済み</div>
+
+  <script>
+    // =========================================================================
+    // 1. 時刻表データ定義（摂津市駅 京都線：大阪梅田方面・平日／土休日）
+    // =========================================================================
+    const TIMETABLE = {
+      weekday: [
+        // 5時
+        { time: "05:23", dest: "大阪梅田", type: "普通" },
+        { time: "05:42", dest: "大阪梅田", type: "普通" },
+        { time: "05:47", dest: "天下茶屋", type: "普通" },
+        // 6時
+        { time: "06:01", dest: "大阪梅田", type: "普通" },
+        { time: "06:11", dest: "大阪梅田", type: "普通" },
+        { time: "06:23", dest: "大阪梅田", type: "普通" },
+        { time: "06:26", dest: "大阪梅田", type: "普通" },
+        { time: "06:33", dest: "大阪梅田", type: "普通" },
+        { time: "06:40", dest: "大阪梅田", type: "普通" },
+        { time: "06:50", dest: "大阪梅田", type: "普通" },
+        // 7時
+        { time: "07:02", dest: "大阪梅田", type: "普通" },
+        { time: "07:11", dest: "大阪梅田", type: "普通" },
+        { time: "07:17", dest: "大阪梅田", type: "普通" },
+        { time: "07:22", dest: "大阪梅田", type: "普通" },
+        { time: "07:24", dest: "大阪梅田", type: "普通" },
+        { time: "07:32", dest: "天下茶屋", type: "普通" },
+        { time: "07:35", dest: "大阪梅田", type: "普通" },
+        { time: "07:44", dest: "大阪梅田", type: "普通" },
+        { time: "07:50", dest: "天下茶屋", type: "普通" },
+        { time: "07:53", dest: "大阪梅田", type: "普通" },
+        // 8時
+        { time: "08:02", dest: "大阪梅田", type: "普通" },
+        { time: "08:08", dest: "天下茶屋", type: "普通" },
+        { time: "08:11", dest: "大阪梅田", type: "普通" },
+        { time: "08:20", dest: "大阪梅田", type: "普通" },
+        { time: "08:26", dest: "天下茶屋", type: "普通" },
+        { time: "08:29", dest: "大阪梅田", type: "普通" },
+        { time: "08:38", dest: "大阪梅田", type: "普通" },
+        { time: "08:44", dest: "大阪梅田", type: "普通" },
+        { time: "08:46", dest: "天下茶屋", type: "普通" },
+        { time: "08:57", dest: "大阪梅田", type: "普通" },
+        // 9時
+        { time: "09:03", dest: "天下茶屋", type: "普通" },
+        { time: "09:13", dest: "天下茶屋", type: "普通" },
+        { time: "09:22", dest: "大阪梅田", type: "普通" },
+        { time: "09:32", dest: "天下茶屋", type: "普通" },
+        { time: "09:42", dest: "大阪梅田", type: "普通" },
+        { time: "09:53", dest: "天下茶屋", type: "普通" },
+        // 10時
+        { time: "10:03", dest: "大阪梅田", type: "普通" },
+        { time: "10:13", dest: "天下茶屋", type: "普通" },
+        { time: "10:23", dest: "大阪梅田", type: "普通" },
+        { time: "10:33", dest: "天下茶屋", type: "普通" },
+        { time: "10:44", dest: "大阪梅田", type: "普通" },
+        { time: "10:54", dest: "天下茶屋", type: "普通" },
+        // 11時
+        { time: "11:04", dest: "大阪梅田", type: "普通" },
+        { time: "11:14", dest: "天下茶屋", type: "普通" },
+        { time: "11:24", dest: "大阪梅田", type: "普通" },
+        { time: "11:34", dest: "天下茶屋", type: "普通" },
+        { time: "11:44", dest: "大阪梅田", type: "普通" },
+        { time: "11:54", dest: "天下茶屋", type: "普通" },
+        // 12時
+        { time: "12:04", dest: "大阪梅田", type: "普通" },
+        { time: "12:14", dest: "天下茶屋", type: "普通" },
+        { time: "12:24", dest: "大阪梅田", type: "普通" },
+        { time: "12:34", dest: "天下茶屋", type: "普通" },
+        { time: "12:44", dest: "大阪梅田", type: "普通" },
+        { time: "12:54", dest: "天下茶屋", type: "普通" },
+        // 13時
+        { time: "13:04", dest: "大阪梅田", type: "普通" },
+        { time: "13:14", dest: "天下茶屋", type: "普通" },
+        { time: "13:24", dest: "大阪梅田", type: "普通" },
+        { time: "13:34", dest: "天下茶屋", type: "普通" },
+        { time: "13:44", dest: "大阪梅田", type: "普通" },
+        { time: "13:54", dest: "天下茶屋", type: "普通" },
+        // 14時
+        { time: "14:04", dest: "大阪梅田", type: "普通" },
+        { time: "14:14", dest: "天下茶屋", type: "普通" },
+        { time: "14:24", dest: "大阪梅田", type: "普通" },
+        { time: "14:34", dest: "天下茶屋", type: "普通" },
+        { time: "14:44", dest: "大阪梅田", type: "普通" },
+        { time: "14:54", dest: "天下茶屋", type: "普通" },
+        // 15時
+        { time: "15:04", dest: "大阪梅田", type: "普通" },
+        { time: "15:14", dest: "天下茶屋", type: "普通" },
+        { time: "15:24", dest: "大阪梅田", type: "普通" },
+        { time: "15:34", dest: "天下茶屋", type: "普通" },
+        { time: "15:44", dest: "大阪梅田", type: "普通" },
+        { time: "15:53", dest: "天下茶屋", type: "普通" },
+        // 16時
+        { time: "16:03", dest: "大阪梅田", type: "普通" },
+        { time: "16:13", dest: "天下茶屋", type: "普通" },
+        { time: "16:23", dest: "大阪梅田", type: "普通" },
+        { time: "16:33", dest: "天下茶屋", type: "普通" },
+        { time: "16:43", dest: "大阪梅田", type: "普通" },
+        { time: "16:53", dest: "天下茶屋", type: "普通" },
+        // 17時
+        { time: "17:03", dest: "大阪梅田", type: "普通" },
+        { time: "17:13", dest: "天下茶屋", type: "普通" },
+        { time: "17:18", dest: "天下茶屋", type: "普通" },
+        { time: "17:27", dest: "大阪梅田", type: "普通" },
+        { time: "17:31", dest: "大阪梅田", type: "普通" },
+        { time: "17:38", dest: "天下茶屋", type: "普通" },
+        { time: "17:48", dest: "大阪梅田", type: "普通" },
+        { time: "17:50", dest: "大阪梅田", type: "普通" },
+        { time: "17:58", dest: "天下茶屋", type: "普通" },
+        // 18時
+        { time: "18:09", dest: "大阪梅田", type: "普通" },
+        { time: "18:11", dest: "大阪梅田", type: "普通" },
+        { time: "18:19", dest: "天下茶屋", type: "普通" },
+        { time: "18:28", dest: "大阪梅田", type: "普通" },
+        { time: "18:31", dest: "大阪梅田", type: "普通" },
+        { time: "18:39", dest: "天下茶屋", type: "普通" },
+        { time: "18:48", dest: "大阪梅田", type: "普通" },
+        { time: "18:51", dest: "大阪梅田", type: "普通" },
+        { time: "18:58", dest: "天下茶屋", type: "普通" },
+        // 19時
+        { time: "19:09", dest: "大阪梅田", type: "普通" },
+        { time: "19:11", dest: "大阪梅田", type: "普通" },
+        { time: "19:19", dest: "天下茶屋", type: "普通" },
+        { time: "19:28", dest: "大阪梅田", type: "普通" },
+        { time: "19:30", dest: "大阪梅田", type: "普通" },
+        { time: "19:38", dest: "天下茶屋", type: "普通" },
+        { time: "19:48", dest: "大阪梅田", type: "普通" },
+        { time: "19:51", dest: "大阪梅田", type: "普通" },
+        { time: "19:58", dest: "天下茶屋", type: "普通" },
+        // 20時
+        { time: "20:08", dest: "大阪梅田", type: "普通" },
+        { time: "20:11", dest: "大阪梅田", type: "普通" },
+        { time: "20:18", dest: "大阪梅田", type: "普通" },
+        { time: "20:28", dest: "大阪梅田", type: "普通" },
+        { time: "20:31", dest: "大阪梅田", type: "普通" },
+        { time: "20:38", dest: "天下茶屋", type: "普通" },
+        { time: "20:49", dest: "大阪梅田", type: "普通" },
+        { time: "20:59", dest: "大阪梅田", type: "普通" },
+        // 21時
+        { time: "21:08", dest: "大阪梅田", type: "普通" },
+        { time: "21:11", dest: "大阪梅田", type: "普通" },
+        { time: "21:19", dest: "大阪梅田", type: "普通" },
+        { time: "21:23", dest: "天下茶屋", type: "普通" },
+        { time: "21:30", dest: "大阪梅田", type: "普通" },
+        { time: "21:33", dest: "天下茶屋", type: "普通" },
+        { time: "21:42", dest: "大阪梅田", type: "普通" },
+        { time: "21:47", dest: "天下茶屋", type: "普通" },
+        { time: "21:55", dest: "大阪梅田", type: "普通" },
+        { time: "21:58", dest: "正雀", type: "普通" },
+        // 22時
+        { time: "22:08", dest: "大阪梅田", type: "普通" },
+        { time: "22:13", dest: "大阪梅田", type: "普通" },
+        { time: "22:21", dest: "大阪梅田", type: "普通" },
+        { time: "22:27", dest: "大阪梅田", type: "普通" },
+        { time: "22:38", dest: "大阪梅田", type: "普通" },
+        { time: "22:52", dest: "大阪梅田", type: "普通" },
+        // 23時
+        { time: "23:07", dest: "大阪梅田", type: "普通" },
+        { time: "23:20", dest: "大阪梅田", type: "普通" },
+        { time: "23:35", dest: "大阪梅田", type: "普通" },
+        { time: "23:51", dest: "大阪梅田", type: "普通" },
+        // 0時
+        { time: "00:12", dest: "正雀", type: "普通" },
+        { time: "00:34", dest: "正雀", type: "普通" }
+      ],
+      holiday: [
+        // 5時
+        { time: "05:23", dest: "大阪梅田", type: "普通" },
+        { time: "05:42", dest: "大阪梅田", type: "普通" },
+        // 6時
+        { time: "06:00", dest: "大阪梅田", type: "普通" },
+        { time: "06:13", dest: "大阪梅田", type: "普通" },
+        { time: "06:18", dest: "大阪梅田", type: "普通" },
+        { time: "06:29", dest: "大阪梅田", type: "普通" },
+        { time: "06:40", dest: "大阪梅田", type: "普通" },
+        { time: "06:46", dest: "大阪梅田", type: "普通" },
+        { time: "06:55", dest: "大阪梅田", type: "普通" },
+        // 7時
+        { time: "07:01", dest: "天下茶屋", type: "普通" },
+        { time: "07:14", dest: "大阪梅田", type: "普通" },
+        { time: "07:23", dest: "大阪梅田", type: "普通" },
+        { time: "07:33", dest: "大阪梅田", type: "普通" },
+        { time: "07:43", dest: "天下茶屋", type: "普通" },
+        { time: "07:54", dest: "大阪梅田", type: "普通" },
+        // 8時
+        { time: "08:04", dest: "天下茶屋", type: "普通" },
+        { time: "08:06", dest: "天下茶屋", type: "普通" },
+        { time: "08:18", dest: "大阪梅田", type: "普通" },
+        { time: "08:29", dest: "天下茶屋", type: "普通" },
+        { time: "08:39", dest: "天下茶屋", type: "普通" },
+        { time: "08:50", dest: "大阪梅田", type: "普通" },
+        // 9時
+        { time: "09:03", dest: "天下茶屋", type: "普通" },
+        { time: "09:14", dest: "大阪梅田", type: "普通" },
+        { time: "09:24", dest: "天下茶屋", type: "普通" },
+        { time: "09:35", dest: "大阪梅田", type: "普通" },
+        { time: "09:45", dest: "天下茶屋", type: "普通" },
+        { time: "09:55", dest: "大阪梅田", type: "普通" },
+        // 10時
+        { time: "10:05", dest: "天下茶屋", type: "普通" },
+        { time: "10:15", dest: "大阪梅田", type: "普通" },
+        { time: "10:25", dest: "天下茶屋", type: "普通" },
+        { time: "10:35", dest: "大阪梅田", type: "普通" },
+        { time: "10:45", dest: "天下茶屋", type: "普通" },
+        { time: "10:55", dest: "大阪梅田", type: "普通" },
+        // 11時
+        { time: "11:04", dest: "天下茶屋", type: "普通" },
+        { time: "11:15", dest: "大阪梅田", type: "普通" },
+        { time: "11:25", dest: "天下茶屋", type: "普通" },
+        { time: "11:34", dest: "大阪梅田", type: "普通" },
+        { time: "11:44", dest: "天下茶屋", type: "普通" },
+        { time: "11:54", dest: "大阪梅田", type: "普通" },
+        // 12時
+        { time: "12:04", dest: "天下茶屋", type: "普通" },
+        { time: "12:15", dest: "大阪梅田", type: "普通" },
+        { time: "12:24", dest: "天下茶屋", type: "普通" },
+        { time: "12:34", dest: "大阪梅田", type: "普通" },
+        { time: "12:44", dest: "天下茶屋", type: "普通" },
+        { time: "12:54", dest: "大阪梅田", type: "普通" },
+        // 13時
+        { time: "13:04", dest: "天下茶屋", type: "普通" },
+        { time: "13:15", dest: "大阪梅田", type: "普通" },
+        { time: "13:25", dest: "天下茶屋", type: "普通" },
+        { time: "13:34", dest: "大阪梅田", type: "普通" },
+        { time: "13:44", dest: "天下茶屋", type: "普通" },
+        { time: "13:54", dest: "大阪梅田", type: "普通" },
+        // 14時
+        { time: "14:04", dest: "天下茶屋", type: "普通" },
+        { time: "14:15", dest: "大阪梅田", type: "普通" },
+        { time: "14:24", dest: "天下茶屋", type: "普通" },
+        { time: "14:34", dest: "大阪梅田", type: "普通" },
+        { time: "14:44", dest: "天下茶屋", type: "普通" },
+        { time: "14:54", dest: "大阪梅田", type: "普通" },
+        // 15時
+        { time: "15:04", dest: "天下茶屋", type: "普通" },
+        { time: "15:15", dest: "大阪梅田", type: "普通" },
+        { time: "15:25", dest: "天下茶屋", type: "普通" },
+        { time: "15:34", dest: "大阪梅田", type: "普通" },
+        { time: "15:44", dest: "天下茶屋", type: "普通" },
+        { time: "15:54", dest: "大阪梅田", type: "普通" },
+        // 16時
+        { time: "16:04", dest: "天下茶屋", type: "普通" },
+        { time: "16:15", dest: "大阪梅田", type: "普通" },
+        { time: "16:24", dest: "天下茶屋", type: "普通" },
+        { time: "16:35", dest: "大阪梅田", type: "普通" },
+        { time: "16:44", dest: "天下茶屋", type: "普通" },
+        { time: "16:55", dest: "大阪梅田", type: "普通" },
+        // 17時
+        { time: "17:04", dest: "天下茶屋", type: "普通" },
+        { time: "17:15", dest: "大阪梅田", type: "普通" },
+        { time: "17:25", dest: "天下茶屋", type: "普通" },
+        { time: "17:35", dest: "大阪梅田", type: "普通" },
+        { time: "17:44", dest: "天下茶屋", type: "普通" },
+        { time: "17:54", dest: "大阪梅田", type: "普通" },
+        // 18時
+        { time: "18:04", dest: "天下茶屋", type: "普通" },
+        { time: "18:14", dest: "大阪梅田", type: "普通" },
+        { time: "18:24", dest: "天下茶屋", type: "普通" },
+        { time: "18:34", dest: "大阪梅田", type: "普通" },
+        { time: "18:44", dest: "天下茶屋", type: "普通" },
+        { time: "18:54", dest: "大阪梅田", type: "普通" },
+        // 19時
+        { time: "19:04", dest: "天下茶屋", type: "普通" },
+        { time: "19:14", dest: "大阪梅田", type: "普通" },
+        { time: "19:24", dest: "天下茶屋", type: "普通" },
+        { time: "19:34", dest: "大阪梅田", type: "普通" },
+        { time: "19:44", dest: "大阪梅田", type: "普通" },
+        { time: "19:55", dest: "天下茶屋", type: "普通" },
+        // 20時
+        { time: "20:07", dest: "正雀", type: "普通" },
+        { time: "20:14", dest: "天下茶屋", type: "普通" },
+        { time: "20:25", dest: "大阪梅田", type: "普通" },
+        { time: "20:31", dest: "大阪梅田", type: "普通" },
+        { time: "20:37", dest: "天下茶屋", type: "普通" },
+        { time: "20:39", dest: "天下茶屋", type: "普通" },
+        { time: "20:42", dest: "正雀", type: "普通" },
+        { time: "20:51", dest: "天下茶屋", type: "普通" },
+        // 21時
+        { time: "21:03", dest: "大阪梅田", type: "普通" },
+        { time: "21:07", dest: "天下茶屋", type: "普通" },
+        { time: "21:15", dest: "大阪梅田", type: "普通" },
+        { time: "21:20", dest: "大阪梅田", type: "普通" },
+        { time: "21:30", dest: "大阪梅田", type: "普通" },
+        { time: "21:35", dest: "天下茶屋", type: "普通" },
+        { time: "21:45", dest: "大阪梅田", type: "普通" },
+        { time: "21:51", dest: "大阪梅田", type: "普通" },
+        // 22時
+        { time: "22:03", dest: "大阪梅田", type: "普通" },
+        { time: "22:19", dest: "大阪梅田", type: "普通" },
+        { time: "22:37", dest: "大阪梅田", type: "普通" },
+        { time: "22:43", dest: "大阪梅田", type: "普通" },
+        { time: "22:52", dest: "大阪梅田", type: "普通" },
+        // 23時
+        { time: "23:07", dest: "大阪梅田", type: "普通" },
+        { time: "23:20", dest: "大阪梅田", type: "普通" },
+        { time: "23:35", dest: "大阪梅田", type: "普通" },
+        { time: "23:51", dest: "大阪梅田", type: "普通" },
+        // 0時
+        { time: "00:12", dest: "正雀", type: "普通" },
+        { time: "00:34", dest: "正雀", type: "普通" }
+      ]
+    };
+
+    // =========================================================================
+    // 2. 状態管理と日跨ぎ・曜日・行先フィルタロジック
+    // =========================================================================
+    const DAY_BOUNDARY_HOUR = 4; // 午前4時を1日の切り替わり境界とする
+    let currentScheduleType = detectDefaultScheduleType();
+    let currentDestFilter = "ALL"; // 'ALL' | '大阪梅田' | '天下茶屋'
+
+    function toServiceMinutes(hhmm) {
+      const [h, m] = hhmm.split(":").map(Number);
+      const adjustedHour = h < DAY_BOUNDARY_HOUR ? h + 24 : h;
+      return adjustedHour * 60 + m;
+    }
+
+    function detectDefaultScheduleType() {
+      const now = new Date();
+      const serviceDate = new Date(now);
+      if (now.getHours() < DAY_BOUNDARY_HOUR) {
+        serviceDate.setDate(serviceDate.getDate() - 1);
+      }
+      const dayOfWeek = serviceDate.getDay(); // 0:日曜, 6:土曜
+      return (dayOfWeek === 0 || dayOfWeek === 6) ? "holiday" : "weekday";
+    }
+
+    function setScheduleType(type) {
+      currentScheduleType = type;
+      render();
+    }
+
+    function setDestFilter(dest) {
+      currentDestFilter = dest;
+      render();
+    }
+
+    // =========================================================================
+    // 3. 画面描画処理
+    // =========================================================================
+    function render() {
+      const now = new Date();
+      const rawHour = now.getHours();
+      const rawMin = now.getMinutes();
+
+      const adjustedNowHour = rawHour < DAY_BOUNDARY_HOUR ? rawHour + 24 : rawHour;
+      const nowServiceMin = adjustedNowHour * 60 + rawMin;
+
+      // ダイヤ種別ボタンのアクティブ状態更新
+      document.getElementById("btn-weekday").classList.toggle("active", currentScheduleType === "weekday");
+      document.getElementById("btn-holiday").classList.toggle("active", currentScheduleType === "holiday");
+
+      // 行先フィルタボタンのアクティブ状態更新
+      document.getElementById("btn-dest-all").classList.toggle("active", currentDestFilter === "ALL");
+      document.getElementById("btn-dest-umeda").classList.toggle("active", currentDestFilter === "大阪梅田");
+      document.getElementById("btn-dest-tengachaya").classList.toggle("active", currentDestFilter === "天下茶屋");
+
+      const hh = String(rawHour).padStart(2, "0");
+      const mm = String(rawMin).padStart(2, "0");
+      const modeLabel = currentScheduleType === "weekday" ? "平日" : "土休日";
+      const destLabel = currentDestFilter === "ALL" ? "全行先" : `${currentDestFilter}行き`;
+
+      document.getElementById("meta").textContent =
+        `摂津市駅｜${hh}:${mm}（${modeLabel}・${destLabel}）`;
+
+      const scheduleList = TIMETABLE[currentScheduleType] || [];
+      const upcoming = scheduleList
+        .filter(item => currentDestFilter === "ALL" || item.dest === currentDestFilter)
+        .map(item => {
+          const depMin = toServiceMinutes(item.time);
+          return {
+            ...item,
+            depMin,
+            diff: depMin - nowServiceMin
+          };
+        })
+        .filter(item => item.diff >= 0)
+        .sort((a, b) => a.depMin - b.depMin)
+        .slice(0, 5);
+
+      const listEl = document.getElementById("list");
+
+      if (upcoming.length === 0) {
+        const targetText = currentDestFilter === "ALL" ? "本日の表示対象列車" : `本日の「${currentDestFilter}行き」`;
+        listEl.innerHTML = `
+          <div class="empty-msg">
+            ${targetText}は終了しました。<br>
+            （始発は05:23です）
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = upcoming.map((train, index) => {
+        const isFirst = index === 0;
+        const isSoon = train.diff <= 2;
+        const remText = train.diff === 0 ? "まもなく発車" : `あと ${train.diff} 分`;
+        const badgeClass = train.type !== "普通" ? "type-badge semi" : "type-badge";
+
+        return `
+          <div class="row ${isFirst ? "first-train" : ""}">
+            <div class="train-info">
+              <div class="dest-line">
+                <span class="${badgeClass}">${train.type}</span>
+                <span class="dest">${train.dest}行き</span>
+              </div>
+              <div class="time">${train.time} 発</div>
+            </div>
+            <div class="rem ${isSoon ? "soon" : ""}">${remText}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    render();
+
+    setInterval(render, 10000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) render();
+    });
+  </script>
+</body>
+</html>
